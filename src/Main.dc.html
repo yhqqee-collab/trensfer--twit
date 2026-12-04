@@ -2126,6 +2126,34 @@ const PARSED = parse(SCRIPT);
 // Save positions are scoped to authored scene/label and node content, not absolute indexes.
 const PROGRESS_KEY = 'tl-trial-progress-v2';
 const LEGACY_PROGRESS_KEY = 'tl-trial-progress-v1';
+function progressStores() {
+  const stores = [];
+  for (const name of ['localStorage', 'sessionStorage']) {
+    try { if (window[name]) stores.push(window[name]); } catch (e) {}
+  }
+  return stores;
+}
+function readTrialProgress(fresh) {
+  let found = false;
+  for (const key of [PROGRESS_KEY, LEGACY_PROGRESS_KEY]) {
+    const candidates = [];
+    for (const store of progressStores()) {
+      try {
+        const raw = store.getItem(key);
+        if (!raw) continue;
+        found = true;
+        const saved = JSON.parse(raw);
+        const state = restoreProgress(saved, key === LEGACY_PROGRESS_KEY, fresh);
+        if (state) candidates.push({state, at: Number(saved.savedAt) || 0});
+      } catch (e) {}
+    }
+    if (candidates.length) {
+      candidates.sort((a,b) => b.at - a.at);
+      return {state: candidates[0].state, found};
+    }
+  }
+  return {state: null, found};
+}
 function saveHash(s) {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
@@ -2226,13 +2254,11 @@ class Component extends DCLogic {
       phase: 'title', lastDraft: '김', firstDraft: '여주', last: '', name: '', modal: null, book: book
     });
     try {
-      const current = window.localStorage.getItem(PROGRESS_KEY);
-      const raw = current || window.localStorage.getItem(LEGACY_PROGRESS_KEY);
-      const restored = restoreProgress(JSON.parse(raw || 'null'), !current, this.fresh());
+      const {state: restored, found} = readTrialProgress(this.fresh());
       if (restored) {
         this.state = Object.assign({}, this.state, restored, { book: book, auto: false, skip: false, modal: null, fx: null });
-        if (!current) window.localStorage.setItem(PROGRESS_KEY, JSON.stringify(packProgress(this.state)));
-      } else if (raw) {
+        this.saveProgress(true);
+      } else if (found) {
         this._protectProgress = true;
       }
     } catch (e) {}
@@ -2242,15 +2268,23 @@ class Component extends DCLogic {
 
   setState(update) {
     super.setState(update);
+    this.saveProgress();
+  }
+
+  saveProgress(force = false) {
     try {
       if (this._protectProgress && this.state.phase === 'title') return;
       this._protectProgress = false;
       const state = Object.assign({}, this.state, { auto: false, skip: false, modal: null, fx: null, imgTick: 0 });
-      const data = JSON.stringify(packProgress(state));
-      if (data !== this._lastSavedProgress) {
-        window.localStorage.setItem(PROGRESS_KEY, data);
-        this._lastSavedProgress = data;
+      const packed = packProgress(state);
+      const signature = JSON.stringify(packed);
+      if (!force && signature === this._lastSavedProgress) return;
+      const data = JSON.stringify(Object.assign(packed, { savedAt: Date.now() }));
+      let written = false;
+      for (const store of progressStores()) {
+        try { store.setItem(PROGRESS_KEY, data); written = true; } catch (e) {}
       }
+      if (written) this._lastSavedProgress = signature;
     } catch (e) {}
   }
 
@@ -2270,6 +2304,10 @@ class Component extends DCLogic {
   }
 
   componentDidMount() {
+    this._flushProgress = () => this.saveProgress(true);
+    this._visibilitySave = () => { if (document.visibilityState === 'hidden') this._flushProgress(); };
+    window.addEventListener('pagehide', this._flushProgress);
+    document.addEventListener('visibilitychange', this._visibilitySave);
     this._timer = setInterval(() => this.tick(), 28);
     this._img = this._img || {};
     this._unlockAudio = () => { const ac = this.audioCtx(); if (ac && ac.state === 'suspended') ac.resume(); };
@@ -2287,6 +2325,9 @@ class Component extends DCLogic {
     });
   }
   componentWillUnmount() {
+    this.saveProgress(true);
+    window.removeEventListener('pagehide', this._flushProgress);
+    document.removeEventListener('visibilitychange', this._visibilitySave);
     clearInterval(this._timer);
     clearTimeout(this._fxTimer);
   }
