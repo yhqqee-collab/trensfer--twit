@@ -46,9 +46,9 @@ html,body{{margin:0;height:100%;background:#0e0d10;overflow:hidden}}
 </head>
 <body>
 <div id="stage"></div>
-<script src="runtime.js?v=20261204-trial2"></script>
-<script src="template.js?v=20261204-trial2"></script>
-<script src="game.js?v=20261204-trial2"></script>
+<script src="runtime.js?v=20261204-trial2b"></script>
+<script src="template.js?v=20261204-trial2b"></script>
+<script src="game.js?v=20261204-trial2b"></script>
 <script>
 (function () {{
   var stage = document.getElementById('stage');
