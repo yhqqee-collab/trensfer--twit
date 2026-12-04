@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>환승연애</title>
+<style>
+html,body{margin:0;height:100%;background:#0e0d10;overflow:hidden}
+#stage{position:fixed;left:50%;top:50%;width:450px;height:800px;transform-origin:center center}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="runtime.js?v=20261204-yushi19"></script>
+<script src="template.js?v=20261204-yushi19"></script>
+<script src="game.js?v=20261204-yushi19"></script>
+<script>
+(function () {
+  var stage = document.getElementById('stage');
+  function fit() {
+    var s = Math.min(window.innerWidth / 450, window.innerHeight / 800);
+    stage.style.transform = 'translate(-50%,-50%) scale(' + s + ')';
+  }
+  window.addEventListener('resize', fit); fit();
+  window.__game = mountDC({ html: window.__TEMPLATE, Component: window.__Component, root: stage, props: {"startDay": 1, "theme": "light", "showGauges": true, "creatorTools": false, "typeSpeed": 2} });
+})();
+</script>
+</body>
+</html>
