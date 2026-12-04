@@ -37,26 +37,54 @@ for name in set(images.values()):
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=auto">
 <title>환승연애</title>
 <style>
-html,body{{margin:0;height:100%;background:#0e0d10;overflow:hidden}}
-#stage{{position:fixed;left:50%;top:50%;width:450px;height:800px;transform-origin:center center}}
+html,body{{margin:0;width:100%;height:100%;background:#0e0d10;overflow:hidden;overscroll-behavior:none;touch-action:pan-y;-webkit-text-size-adjust:100%}}
+#stage{{position:fixed;left:50%;top:50%;width:450px;height:800px;transform-origin:center center;overflow:hidden;touch-action:pan-y}}
+#stage>div{{width:100%!important;height:100%!important}}
+#stage input,#stage textarea{{font-size:max(16px,1em)!important;touch-action:manipulation}}
+#stage button,#stage a{{touch-action:manipulation}}
 </style>
 </head>
 <body>
 <div id="stage"></div>
-<script src="runtime.js?v=20261204-trial2e"></script>
-<script src="template.js?v=20261204-trial2e"></script>
-<script src="game.js?v=20261204-trial2e"></script>
+<script src="runtime.js?v=20261204-trial2f"></script>
+<script src="template.js?v=20261204-trial2f"></script>
+<script src="game.js?v=20261204-trial2f"></script>
 <script>
 (function () {{
   var stage = document.getElementById('stage');
   function fit() {{
-    var s = Math.min(window.innerWidth / 450, window.innerHeight / 800);
+    var w = document.documentElement.clientWidth || window.innerWidth;
+    var h = window.innerHeight;
+    var portrait = h >= w;
+    var s = portrait ? Math.min(w / 450, h / 680) : Math.min(w / 450, h / 800);
+    stage.style.width = '450px';
+    stage.style.height = (portrait ? h / s : 800) + 'px';
     stage.style.transform = 'translate(-50%,-50%) scale(' + s + ')';
   }}
-  window.addEventListener('resize', fit); fit();
+  window.addEventListener('resize', fit);
+  window.addEventListener('orientationchange', fit);
+  function stopZoom(e) {{ if (e.cancelable) e.preventDefault(); }}
+  ['gesturestart','gesturechange','gestureend'].forEach(function(type) {{
+    document.addEventListener(type, stopZoom, {{passive:false}});
+  }});
+  ['touchstart','touchmove'].forEach(function(type) {{
+    document.addEventListener(type, function(e) {{
+      if (e.touches.length > 1) stopZoom(e);
+    }}, {{passive:false}});
+  }});
+  document.addEventListener('dblclick', function(e) {{
+    if (!e.target.closest('input,textarea')) stopZoom(e);
+  }}, {{passive:false}});
+  document.addEventListener('wheel', function(e) {{
+    if (e.ctrlKey || e.metaKey) stopZoom(e);
+  }}, {{passive:false}});
+  document.addEventListener('keydown', function(e) {{
+    if ((e.ctrlKey || e.metaKey) && ['+','-','=','0'].indexOf(e.key) !== -1) stopZoom(e);
+  }});
+  fit();
   window.__game = mountDC({{ html: window.__TEMPLATE, Component: window.__Component, root: stage, props: {json.dumps(props, ensure_ascii=False)} }});
 }})();
 </script>
